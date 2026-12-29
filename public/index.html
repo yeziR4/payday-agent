@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Payday agent</title>
+<meta name="description" content="An AI agent with its own wallet that checks your team’s invoices and pays everyone after one yes.">
+<meta property="og:title" content="Payday agent: one yes, and everyone gets paid">
+<meta property="og:description" content="It checks each invoice, holds back anything odd, and pays the rest through Moove. Try it with pretend money.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='6' width='32' height='21' rx='2' fill='%23dcae62'/%3E%3Cpath d='M0 7l16 11L32 7' stroke='%231d2b4f' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" type="module"></script>
@@ -58,6 +61,7 @@
       <button id="clear" type="button" class="quiet">Start again</button>
     </div>
   </section>
+  <p id="code" class="small" hidden>This demo can’t move money, and your copy is deleted after you leave it for two hours. <a href="https://github.com/yeziR4/payday-agent">See the code on GitHub</a>.</p>
 </main>
 <div class="paybar" id="paybar" hidden><p id="paytext"></p><button class="go" id="pay" type="button"></button></div>
 </body>

@@ -2,6 +2,8 @@
 
 An AI agent with its own wallet that pays the people you work with. Give it invoices and messages. It checks each one, holds back anything odd, and pays everyone else through Moove after one yes.
 
+**Try it: https://payday-demo-production.up.railway.app** Pretend money only. Each visitor gets their own copy.
+
 ## Run it
 
 Needs Node 24 or newer.
@@ -32,6 +34,7 @@ Press **Load the example** for four made-up people and six messages.
 | Name | Use |
 | - | - |
 | `PAYDAY_READER=claude` | Read messages with Claude. Sign in with `ant auth login` or set `ANTHROPIC_API_KEY` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) |
+| `PAYDAY_DEMO=yes` | The public demo: a private pretend copy for each visitor, kept in memory. It has no wallet, and it won't start with real payments on |
 | `PAYDAY_LIVE=yes` | Real payments. Creates the agent's wallet in `data/agent-wallet.json` |
 | `MOOVE_API_KEY` | Needed for real payments: a Moove Send Agent key |
 | `SOLANA_RPC` | Your own Solana connection |

@@ -36,6 +36,7 @@ input, select, textarea { width: 100%; min-width: 0; background: var(--paper); c
 .stamp { display: inline-block; color: var(--stamp); border: 3px solid var(--stamp); border-radius: 5px; font-weight: 700; padding: 1px 9px; transform: rotate(-3deg); margin-top: 8px; }
 details summary { cursor: pointer; font-weight: 600; } .hold details { margin-top: 12px; font-size: 15px; } pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: #eef2f8; padding: 12px; border-radius: 8px; margin: 8px 0 0; }
 .done li, .people li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid #a9b6cb; } .done b { font-variant-numeric: tabular-nums; } .done a { color: inherit; }
+.small a { color: inherit; }
 .desk { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; border-top: 2px solid var(--ink); padding-top: 26px; } .small { font-size: 15px; margin-top: 8px; }
 .people small { font-size: 15px; } .people button { border: 0; padding: 0; text-decoration: underline; font-size: 15px; font-weight: 400; }
 #add { margin-top: 14px; } #person { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; } #person label { font-size: 15px; font-weight: 600; } #person input, #person select { font-weight: 400; } .wide { grid-column: 1 / -1; } #person button { justify-self: start; }

@@ -16,7 +16,7 @@ function money(v) {
 }
 
 // live is null in the test version: { wallet, solana }.
-export function createService({ dbPath = ':memory:', moove, reader, live = null, now = Date.now, pause = 2000 }) {
+export function createService({ dbPath = ':memory:', moove, reader, live = null, demo = false, now = Date.now, pause = 2000 }) {
   const db = new DatabaseSync(dbPath);
   db.exec(`CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY, name TEXT, role TEXT, agreed REAL, address TEXT, handle TEXT, network TEXT);
     CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY, created INTEGER, message TEXT, sender TEXT, amount REAL, currency TEXT, reference TEXT, address TEXT, work TEXT, allowed TEXT DEFAULT '[]',
@@ -39,7 +39,7 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
     const hit = prices.get(key);
     if (hit && now() - hit.at < 60_000) return hit.answer;
     const { address, network } = person;
-    const answer = moove.quote({ amount: amount.toFixed(2), to: address, network }).then((q) => ({ gets: Number(checkQuote(q, { amount, address, network }).toAmount) })).catch((e) => ({ error: e instanceof PayError ? e.message : 'This couldn’t be priced.' }));
+    const answer = moove.quote({ amount: amount.toFixed(2), to: address, network }).then((q) => ({ gets: Number(checkQuote(q, { amount, address, network }).toAmount), saved: Boolean(q.saved) })).catch((e) => ({ error: e instanceof PayError ? e.message : 'This couldn’t be priced.' }));
     prices.set(key, { at: now(), answer });
     answer.then((a) => { if (a.error) prices.delete(key); });
     return answer;
@@ -83,7 +83,7 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
     const priced = await Promise.all(ready.map(async (r) => ({ ...r, networkName: NETWORKS[r.network].name, symbol: NETWORKS[r.network].symbol, ...(await price(r.amount, { address: r.to, network: r.network })) })));
     const total = cents(ready.reduce((s, r) => s + r.amount, 0));
     return {
-      live: Boolean(live), reader: reader.name, wallet: purse, people: list.map((p) => ({ ...p, networkName: NETWORKS[p.network].name })), ready: priced, held, total,
+      live: Boolean(live), demo, reader: reader.name, wallet: purse, people: list.map((p) => ({ ...p, networkName: NETWORKS[p.network].name })), ready: priced, held, total,
       short: purse.balance === null ? null : Math.max(0, cents(total - purse.balance)), stamp: stamp(ready), paying,
       done: all.filter((r) => ['sending', 'paid', 'failed', 'unsure'].includes(r.status)).reverse().slice(0, 30).map((r) => ({ id: r.id, name: r.paid_name, amount: r.amount, gets: r.gets, network: NETWORKS[r.paid_network]?.name, symbol: NETWORKS[r.paid_network]?.symbol, status: r.status, signature: r.signature, at: r.paid_at })),
     };
@@ -92,6 +92,7 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
   async function read(body) {
     const message = String(body.message ?? '').trim();
     if (!message) throw new PayError('Paste a message or invoice first.');
+    if (demo && requests().length >= 40) throw new PayError('That’s the most messages this demo holds. Press “Start again” to clear it.');
     if (message.length > 8000) throw new PayError('That message is too long. Paste just the part about the payment.');
     let found;
     try { found = await reader.read(message); } catch (error) { console.error(error.message); throw new PayError('The agent couldn’t read that just now. Try again in a moment.'); }
@@ -100,6 +101,7 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
   }
 
   async function addPerson(body) {
+    if (demo && people().length >= 20) throw new PayError('That’s the most people this demo holds.');
     const name = text(body.name, 40);
     if (name.length < 2) throw new PayError('Add their name.');
     if (people().some((p) => plain(p.name) === plain(name))) throw new PayError(`${name} is already on your list.`);

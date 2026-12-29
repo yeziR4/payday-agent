@@ -9,7 +9,7 @@ let state;
 let busy = false;
 async function api(action, body) {
   let res;
-  try { res = await fetch(`/api/${action}`, body ? { method: 'POST', body: JSON.stringify(body) } : {}); } catch { throw new Error('The payday agent isn’t running. Start it again, then reload this page.'); }
+  try { res = await fetch(`/api/${action}`, body ? { method: 'POST', body: JSON.stringify(body) } : {}); } catch { throw new Error('This page can’t reach the payday agent. Check it’s running, then reload.'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? 'Something went wrong. Try again.');
   return data;
@@ -36,7 +36,7 @@ function packet(r) {
   return el('article', { className: 'packet' }, el('h3', { textContent: r.name }), el('p', { className: 'amount', textContent: usd(r.amount) }),
     el('small', { textContent: [r.work, r.reference].filter(Boolean).join(', ') || r.role || '' }),
     el('small', { textContent: `To ${r.handle ?? short(r.to)} on ${r.networkName}` }),
-    r.gets && el('small', { textContent: `Gets ${coins(r.gets)} ${r.symbol}` }), (r.error || r.note) && el('p', { className: 'bad', textContent: r.error ?? r.note }));
+    r.gets && el('small', { textContent: `Gets ${coins(r.gets)} ${r.symbol}${r.saved ? ' (saved price)' : ''}` }), (r.error || r.note) && el('p', { className: 'bad', textContent: r.error ?? r.note }));
 }
 function hold(r) {
   const p = r.problems[0];
@@ -58,12 +58,13 @@ function hold(r) {
 function draw() {
   const { ready, held, done, people, wallet, total } = state;
   const empty = !people.length && !ready.length && !held.length && !done.length;
-  $('mode').textContent = state.live ? 'Real payments are on' : 'Test version: pretend money, real Moove prices';
+  $('mode').textContent = state.live ? 'Real payments are on' : state.demo ? 'Demo: pretend money. Please don’t paste real invoices.' : 'Test version: pretend money, real Moove prices';
   $('headline').textContent = empty ? 'One yes, and everyone gets paid.' : ready.length ? `${many(ready.length, 'person is', 'people are')} ready to be paid.` : held.length ? `${many(held.length, 'payment needs', 'payments need')} you.` : done.length ? 'Everyone’s paid.' : 'Nobody to pay yet.';
   $('sub').textContent = empty ? 'Give the agent your invoices. It checks each one, holds back anything odd, and pays the rest from its own wallet when you say so.'
     : held.length && ready.length ? `The agent held back ${many(held.length, 'payment', 'payments')} that didn’t look right.` : held.length ? 'Nothing is paid until you decide.' : ready.length ? 'Every one matches what you agreed.' : 'Paste a message below when the next bill comes in.';
   $('balance').textContent = wallet.balance === null ? 'Unknown' : usd(wallet.balance);
   $('purse-note').textContent = wallet.error ?? (state.live ? `Top it up by sending USDC on Solana to ${wallet.address}. It has ${coins(wallet.sol)} SOL for network costs.` : 'This is the most it could ever spend.');
+  $('code').hidden = !state.demo;
   $('topup').hidden = state.live;
   $('start').hidden = !empty || state.live;
   $('held-box').hidden = !held.length; $('held').replaceChildren(...held.map(hold));
@@ -85,7 +86,7 @@ $('pay').onclick = async (e) => { if (await act('pay', { stamp: state.stamp }, e
 $('topup').onsubmit = (e) => { e.preventDefault(); act('topup', { amount: e.target.amount.value }); };
 $('read').onsubmit = async (e) => { e.preventDefault(); if (await act('read', { message: $('message').value }, e.submitter)) { $('message').value = ''; scrollTo(0, 0); } };
 $('person').onsubmit = async (e) => { e.preventDefault(); if (await act('people', Object.fromEntries(new FormData(e.target)))) { e.target.reset(); $('add').open = false; } };
-async function refresh() { if (busy) return; try { const s = await api('view'); if (!busy) { state = s; draw(); } } catch (error) { $('error').textContent = error.message; } }
+async function refresh() { if (busy) return; try { const s = await api('view'); if (!busy) { if (!state) $('error').textContent = ''; state = s; draw(); } } catch (error) { $('error').textContent = error.message; if (!state) setTimeout(refresh, 10_000); } }
 refresh();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (!document.hidden && state?.done.some((d) => d.status === 'sending')) refresh(); }, 5000);

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { basicReader, claudeReader, confirmed } from '../src/reader.js';
 import { createService } from '../src/service.js';
+import { createDemo, sharedPrices } from '../src/demo.js';
 import { startServer } from '../src/server.js';
 import { preparePayout } from '../src/payout.js';
 import { openWallet } from '../src/wallet.js';
@@ -177,4 +178,37 @@ test('website: other sites can’t give orders', async (t) => {
   assert.equal((await post('https://evil.example')).status, 403);
   assert.equal((await post(app.origin)).status, 200);
   assert.equal((await fetch(app.origin.replace('localhost', '127.0.0.1'))).status, 403);
+});
+
+test('demo: each visitor has their own copy, with no way to turn on real money', async (t) => {
+  const w = world();
+  const app = await startServer({ demo: createDemo({ moove: w.moove, reader: basicReader }) });
+  t.after(app.close);
+  const go = (path, cookie, body) => fetch(`${app.origin}/api/${path}`, { headers: { ...(cookie && { cookie }), origin: app.origin }, ...(body && { method: 'POST', body: JSON.stringify(body) }) });
+  const visit = async () => { const r = await go('view'); return [r.headers.get('set-cookie').split(';')[0], await r.json()]; };
+  const [[a, seen], [b]] = await Promise.all([visit(), visit()]);
+  assert.notEqual(a, b);
+  assert.deepEqual([seen.demo, seen.live, seen.ready.length, seen.held.length], [true, false, 2, 4]);
+  const paid = await (await go('pay', a, { stamp: seen.stamp })).json();
+  assert.equal(paid.done.length, 2);
+  assert.equal((await (await go('view', b)).json()).done.length, 0);
+});
+
+test('demo: prices are shared, limited, and labelled when saved', async () => {
+  let asked = 0;
+  const p = sharedPrices({ quote: async ({ amount }) => { asked += 1; return { toAmount: amount }; } }, { perMinute: 2, now: () => 1e12 });
+  const ask = (amount) => p.quote({ amount, to: ADA, network: 'base' });
+  await Promise.all([ask('10.00'), ask('10.00')]);
+  assert.equal(asked, 1);
+  assert.equal((await ask('20.00')).saved, false);
+  assert.equal((await ask('30.00')).saved, true);
+  assert.equal(asked, 2);
+});
+
+test('demo: a full house drops the visitor who has been quiet longest', async () => {
+  const d = createDemo({ moove: world().moove, reader: basicReader, most: 2 });
+  const first = await d.visitor(); first.done();
+  for (let i = 0; i < 2; i += 1) (await d.visitor()).done();
+  assert.equal(d.size(), 2);
+  assert.equal((await d.visitor(first.id)).isNew, true);
 });
