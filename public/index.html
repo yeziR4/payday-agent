@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payday agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='6' width='32' height='21' rx='2' fill='%23dcae62'/%3E%3Cpath d='M0 7l16 11L32 7' stroke='%231d2b4f' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<header class="top">
+  <p class="brand">Payday agent</p>
+  <p id="mode" class="mode"></p>
+</header>
+<main>
+  <section class="lead">
+    <div>
+      <h1 id="headline">Loading…</h1>
+      <p id="sub" class="sub"></p>
+    </div>
+    <div class="purse">
+      <h2>The agent’s wallet</h2>
+      <p id="balance" class="balance"></p>
+      <p id="purse-note"></p>
+      <form id="topup"><label>Add pretend money <span class="row"><input name="amount" inputmode="decimal" value="500" autocomplete="off"><button>Top up</button></span></label></form>
+    </div>
+  </section>
+  <p id="error" class="error" role="alert"></p>
+  <section id="start" hidden>
+    <p>Try it with four made-up people and six messages. One of them is a scam.</p>
+    <button class="go" id="example" type="button">Load the example</button>
+  </section>
+  <section id="held-box" hidden><h2>Needs you</h2><div id="held" class="held"></div></section>
+  <section id="ready-box" hidden><h2>Ready to pay</h2><div id="ready" class="packets"></div></section>
+  <section id="done-box" hidden><h2>Paid</h2><ul id="done" class="done"></ul></section>
+  <section class="desk">
+    <form id="read">
+      <h2>Give it a message</h2>
+      <label for="message">Paste an invoice, email or chat message</label>
+      <textarea id="message" name="message" rows="6" maxlength="8000" placeholder="From: Ada Obi&#10;Total: $450&#10;Invoice INV-032"></textarea>
+      <button>Read it</button>
+      <p id="reader" class="small"></p>
+    </form>
+    <div>
+      <h2>Your people</h2>
+      <ul id="people" class="people"></ul>
+      <details id="add"><summary>Add someone</summary>
+        <form id="person">
+          <label>Name <input name="name" maxlength="40" required autocomplete="off"></label>
+          <label>What they do <input name="role" maxlength="40" autocomplete="off"></label>
+          <label>Usual pay in dollars <input name="agreed" inputmode="decimal" autocomplete="off" placeholder="Leave empty if it varies"></label>
+          <label>Paid on <select name="network"><option value="solana">Solana</option><option value="base">Base</option><option value="arbitrum">Arbitrum</option><option value="ethereum">Ethereum</option><option value="bnb">BNB Chain</option></select></label>
+          <label class="wide">Wallet address or Moove @handle <input name="address" required autocomplete="off" spellcheck="false"></label>
+          <button>Add to my list</button>
+        </form>
+      </details>
+      <button id="clear" type="button" class="quiet">Start again</button>
+    </div>
+  </section>
+</main>
+<div class="paybar" id="paybar" hidden><p id="paytext"></p><button class="go" id="pay" type="button"></button></div>
+</body>
+</html>

@@ -1,0 +1,43 @@
+:root { color-scheme: light; --ink: #1d2b4f; --page: #dfe7f1; --packet: #dcae62; --flap: #c99847; --paper: #fff; --stamp: #b3261e; font: 17px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); padding-bottom: 120px; }
+h1, h2, p, ul { margin: 0; } ul { padding: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #2f6bff; outline-offset: 2px; }
+.top, main { max-width: 1080px; margin: auto; padding: 0 clamp(18px, 4vw, 36px); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 20px; }
+.brand { font-weight: 700; font-size: 20px; letter-spacing: -.02em; } .mode { font-weight: 600; font-size: 15px; }
+.lead { display: grid; grid-template-columns: 1.7fr 1fr; gap: 28px; align-items: end; margin: clamp(28px, 6vh, 60px) 0 30px; }
+h1 { font-size: clamp(36px, 6vw, 68px); line-height: 1.04; letter-spacing: -.04em; text-wrap: balance; }
+.sub { font-size: 20px; margin-top: 14px; max-width: 34em; }
+h2 { font-size: 22px; letter-spacing: -.02em; margin-bottom: 12px; }
+main > section { margin-bottom: 40px; }
+.purse { background: var(--ink); color: #fff; padding: 20px; border-radius: 14px; } .purse h2 { font-size: 16px; margin: 0; font-weight: 600; }
+.balance { font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; } .purse label { font-size: 15px; display: block; margin-top: 12px; }
+.row button, .brand { white-space: nowrap; }
+#purse-note { font-size: 15px; overflow-wrap: anywhere; } .row { display: flex; gap: 8px; margin-top: 4px; }
+button { background: transparent; border: 2px solid currentColor; border-radius: 9px; padding: 8px 14px; font-weight: 600; cursor: pointer; } button:hover { background: rgb(29 43 79 / .09); } .purse button:hover { background: rgb(255 255 255 / .16); }
+button:disabled { opacity: .55; cursor: default; } button.go { background: var(--ink); color: #fff; border-color: var(--ink); font-size: 19px; padding: 12px 22px; } button.go:hover { background: #31457a; }
+button.quiet { border: 0; padding: 8px 0; text-decoration: underline; margin-top: 10px; }
+input, select, textarea { width: 100%; min-width: 0; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 9px; padding: 9px 11px; } textarea { resize: vertical; margin: 5px 0 10px; } ::placeholder { color: #5d6880; opacity: 1; }
+#start p { font-size: 19px; margin-bottom: 14px; }
+.error { background: var(--paper); border-left: 6px solid var(--stamp); padding: 11px 15px; font-weight: 600; margin-bottom: 26px; } .error:empty { display: none; }
+/* Each payment is a wage packet: a buff envelope with the person's name on the front. */
+.packets { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.packet { background: var(--packet); border-radius: 4px; padding: 62px 20px 18px; position: relative; overflow: hidden; }
+.packet::before { content: ""; position: absolute; inset: 0 0 auto; height: 46px; background: var(--flap); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.packet h3, .hold h3 { margin: 0; font-size: 25px; letter-spacing: -.02em; line-height: 1.2; } .amount { font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.packet small, .hold small { font-size: 15px; display: block; }
+.packet .bad { background: var(--paper); padding: 6px 10px; margin-top: 8px; font-weight: 600; font-size: 15px; }
+.held { display: grid; gap: 14px; }
+.hold { background: var(--paper); border-radius: 12px; padding: 20px; display: grid; grid-template-columns: 220px 1fr; gap: 8px 26px; }
+.hold .why { font-size: 19px; font-weight: 600; } .hold .ask { margin-top: 8px; font-size: 16px; } .hold .ask q { font-style: italic; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; } .buttons input { width: 110px; }
+.stamp { display: inline-block; color: var(--stamp); border: 3px solid var(--stamp); border-radius: 5px; font-weight: 700; padding: 1px 9px; transform: rotate(-3deg); margin-top: 8px; }
+details summary { cursor: pointer; font-weight: 600; } .hold details { margin-top: 12px; font-size: 15px; } pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: #eef2f8; padding: 12px; border-radius: 8px; margin: 8px 0 0; }
+.done li, .people li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid #a9b6cb; } .done b { font-variant-numeric: tabular-nums; } .done a { color: inherit; }
+.desk { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; border-top: 2px solid var(--ink); padding-top: 26px; } .small { font-size: 15px; margin-top: 8px; }
+.people small { font-size: 15px; } .people button { border: 0; padding: 0; text-decoration: underline; font-size: 15px; font-weight: 400; }
+#add { margin-top: 14px; } #person { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; } #person label { font-size: 15px; font-weight: 600; } #person input, #person select { font-weight: 400; } .wide { grid-column: 1 / -1; } #person button { justify-self: start; }
+.paybar { position: fixed; inset: auto 0 0; background: var(--paper); border-top: 2px solid var(--ink); display: flex; justify-content: center; align-items: center; gap: 24px; padding: 14px 18px; } .paybar p { font-size: 17px; }
+@media (max-width: 760px) { .lead, .desk, .hold { grid-template-columns: 1fr; } .paybar { flex-direction: column; gap: 8px; } .paybar p { font-size: 15px; } .paybar .go { width: 100%; } body { padding-bottom: 160px; } }
