@@ -9,6 +9,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { basicReader, claudeReader, confirmed } from '../src/reader.js';
 import { createService } from '../src/service.js';
 import { createDemo, sharedPrices } from '../src/demo.js';
+import { PayError } from '../src/moove.js';
 import { startServer } from '../src/server.js';
 import { preparePayout } from '../src/payout.js';
 import { openWallet } from '../src/wallet.js';
@@ -24,8 +25,13 @@ const message = build({ legacy: false, header: [1, 0, 1], keys: [purse.address, 
 function world(change = {}) {
   const w = { recorded: [], sent: [], outcome: 'paid', clock: 1_800_000_000_000, ...change };
   w.moove = {
-    quote: async ({ amount, to, network }) => ({ fromAmount: amount, toAmount: String(Number(amount) * (w.rate ?? 0.999)), toAddress: w.redirect ?? (to[0] === '@' ? ADA : to), toToken: { address: NETWORKS[network].token }, steps: [{ transactionData: { data: message.toString('base64') } }] }),
-    record: async (...a) => { w.recorded.push(a); },
+    quote: async ({ amount, from, to, network }) => {
+      // The real Moove refuses this when a key is used and no wallet is named.
+      if (w.live && from !== purse.address) throw new PayError('The specified source is invalid.');
+      return { fromAmount: amount, toAmount: String(Number(amount) * (w.rate ?? 0.999)), toAddress: w.redirect ?? (to[0] === '@' ? ADA : to), toToken: { address: NETWORKS[network].token }, steps: [{ transactionData: { data: message.toString('base64') } }] };
+    },
+    record: async (...a) => { w.recorded.push(a); return { id: 'm1' }; },
+    status: async () => w.arrival ?? 'settled',
   };
   const row = (owner, amount) => ({ owner, mint: USDC, uiTokenAmount: { amount: String(amount) } });
   w.solana = {
@@ -34,7 +40,7 @@ function world(change = {}) {
     send: async (m, s) => { w.sent.push(encode(s)); if (w.sendFails) throw new Error('timeout'); },
     outcome: async () => w.outcome,
   };
-  w.start = () => createService({ dbPath: w.db, moove: w.moove, reader: basicReader, live: w.live ? { wallet: purse, solana: w.solana, encode } : null, now: () => w.clock, pause: 0 });
+  w.start = () => createService({ dbPath: w.db, moove: w.moove, reader: basicReader, live: w.live ? { wallet: purse, solana: w.solana, encode } : null, max: w.max ?? 500, now: () => w.clock, pause: 0 });
   w.s = w.start();
   return w;
 }
@@ -211,4 +217,30 @@ test('demo: a full house drops the visitor who has been quiet longest', async ()
   for (let i = 0; i < 2; i += 1) (await d.visitor()).done();
   assert.equal(d.size(), 2);
   assert.equal((await d.visitor(first.id)).isNew, true);
+});
+
+test('real payout: shows when it arrived, and stops at the safety limit', async () => {
+  const w = world({ live: true, arrival: 'processing' });
+  await one(w);
+  await pay(w);
+  assert.equal((await w.s.view()).done[0].arrived, null);
+  w.arrival = 'settled';
+  w.clock += 10_000;
+  assert.equal((await w.s.view()).done[0].arrived, 'settled');
+  const small = world({ live: true, max: 25 });
+  await one(small);
+  await assert.rejects(pay(small), /\$25 safety limit/);
+  assert.equal(small.sent.length, 0);
+});
+
+test('the key copied for Phantom is this wallet’s key', () => {
+  const bytes = decode(purse.secret());
+  assert.equal(bytes.length, 64);
+  assert.equal(encode(bytes.subarray(32)), purse.address);
+});
+
+test('real payments: every price names the paying wallet, also for a @handle', async () => {
+  const w = world({ live: true });
+  assert.equal((await one(w)).ready[0].error, undefined);
+  await w.s.addPerson({ name: 'Handle Person', address: '@handle', network: 'solana' });
 });

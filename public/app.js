@@ -63,15 +63,16 @@ function draw() {
   $('sub').textContent = empty ? 'Give the agent your invoices. It checks each one, holds back anything odd, and pays the rest from its own wallet when you say so.'
     : held.length && ready.length ? `The agent held back ${many(held.length, 'payment', 'payments')} that didn’t look right.` : held.length ? 'Nothing is paid until you decide.' : ready.length ? 'Every one matches what you agreed.' : 'Paste a message below when the next bill comes in.';
   $('balance').textContent = wallet.balance === null ? 'Unknown' : usd(wallet.balance);
-  $('purse-note').textContent = wallet.error ?? (state.live ? `Top it up by sending USDC on Solana to ${wallet.address}. It has ${coins(wallet.sol)} SOL for network costs.` : 'This is the most it could ever spend.');
+  $('purse-note').textContent = wallet.error ?? (state.live ? `Top it up by sending USDC on Solana to ${wallet.address}. It has ${coins(wallet.sol)} SOL for network costs. It won’t pay more than ${usd(state.max)} in one payday.` : 'This is the most it could ever spend.');
   $('code').hidden = !state.demo;
   $('topup').hidden = state.live;
   $('start').hidden = !empty || state.live;
   $('held-box').hidden = !held.length; $('held').replaceChildren(...held.map(hold));
   $('ready-box').hidden = !ready.length; $('ready').replaceChildren(...ready.map(packet));
   $('done-box').hidden = !done.length;
-  const words = { paid: state.live ? 'Sent' : 'Paid (pretend)', sending: 'On its way', failed: 'Didn’t go through', unsure: 'Not confirmed. Check the wallet before paying again' };
-  $('done').replaceChildren(...done.map((d) => el('li', {}, el('span', { textContent: d.name }), el('span', {}, el('b', { textContent: usd(d.amount) }), ` ${d.gets && d.status === 'paid' ? `(${coins(d.gets)} ${d.symbol} on ${d.network}) ` : ''}${words[d.status]} `, d.signature && el('a', { href: `https://solscan.io/tx/${d.signature}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'See it' })))));
+  const landed = (d) => !state.live ? 'Paid (pretend)' : d.arrived === 'settled' ? 'Arrived' : d.arrived === 'failed' ? 'Sent, but Moove says it didn’t arrive' : d.recorded ? 'Sent. Waiting to arrive' : 'Sent. Moove hasn’t recorded it yet';
+  const words = { sending: 'On its way', failed: 'Didn’t go through', unsure: 'Not confirmed. Check the wallet before paying again' };
+  $('done').replaceChildren(...done.map((d) => el('li', {}, el('span', { textContent: d.name }), el('span', {}, el('b', { textContent: usd(d.amount) }), ` ${d.gets && d.status === 'paid' ? `(${coins(d.gets)} ${d.symbol} on ${d.network}) ` : ''}${words[d.status] ?? landed(d)} `, d.signature && el('a', { href: `https://solscan.io/tx/${d.signature}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'See it' })))));
   $('people').replaceChildren(...people.map((p) => el('li', {}, el('span', {}, el('b', { textContent: p.name }), p.role ? `, ${p.role}` : ''), el('small', { textContent: `${p.agreed ? `${usd(p.agreed)}, ` : ''}${p.handle ?? short(p.address)} on ${p.networkName}` }), el('button', { type: 'button', textContent: 'Remove', ariaLabel: `Remove ${p.name}`, onclick: () => act('remove', { id: p.id }) }))));
   $('reader').textContent = state.reader === 'Claude' ? 'Claude reads the message. Fixed rules decide if it’s safe to pay.' : 'This test reads simple messages with a “From:” line. Fixed rules decide if they’re safe to pay.';
   $('clear').hidden = state.live || empty;
@@ -89,4 +90,4 @@ $('person').onsubmit = async (e) => { e.preventDefault(); if (await act('people'
 async function refresh() { if (busy) return; try { const s = await api('view'); if (!busy) { if (!state) $('error').textContent = ''; state = s; draw(); } } catch (error) { $('error').textContent = error.message; if (!state) setTimeout(refresh, 10_000); } }
 refresh();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-setInterval(() => { if (!document.hidden && state?.done.some((d) => d.status === 'sending')) refresh(); }, 5000);
+setInterval(() => { if (!document.hidden && state?.done.some((d) => d.status === 'sending' || (state.live && d.status === 'paid' && !d.arrived && Date.now() - d.at < 1_800_000))) refresh(); }, 5000);

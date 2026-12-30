@@ -16,12 +16,14 @@ function money(v) {
 }
 
 // live is null in the test version: { wallet, solana }.
-export function createService({ dbPath = ':memory:', moove, reader, live = null, demo = false, now = Date.now, pause = 2000 }) {
+export function createService({ dbPath = ':memory:', moove, reader, live = null, max = 25, demo = false, now = Date.now, pause = 2000 }) {
   const db = new DatabaseSync(dbPath);
   db.exec(`CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY, name TEXT, role TEXT, agreed REAL, address TEXT, handle TEXT, network TEXT);
     CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY, created INTEGER, message TEXT, sender TEXT, amount REAL, currency TEXT, reference TEXT, address TEXT, work TEXT, allowed TEXT DEFAULT '[]',
       status TEXT DEFAULT 'open', note TEXT, gets REAL, paid_to TEXT, paid_name TEXT, paid_network TEXT, signature TEXT, quote TEXT, paid_at INTEGER, recorded INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value REAL);`);
+  const columns = db.prepare('PRAGMA table_info(requests)').all().map((c) => c.name);
+  for (const c of ['moove_id', 'arrived']) if (!columns.includes(c)) db.exec(`ALTER TABLE requests ADD COLUMN ${c} TEXT`);
   // Anything without a signature was never sent, so it is safe to offer again after a restart.
   db.prepare("UPDATE requests SET status='open', note='The app closed before this was sent. Nothing left the wallet.' WHERE status='sending' AND signature IS NULL").run();
 
@@ -33,13 +35,15 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
   const owner = (sender, list) => { const s = plain(sender); return list.filter((p) => s === plain(p.name) || s.startsWith(`${plain(p.name)} `)).sort((a, b) => b.name.length - a.name.length)[0] ?? null; };
   const open = (id) => { const r = requests().find((x) => x.id === Number(id)); if (r?.status !== 'open') throw new PayError('That payment isn’t waiting any more.'); return r; };
 
+  // With an API key, Moove only prices a payment when it knows which connected wallet is paying.
+  const payer = live?.wallet.address;
   const prices = new Map();
   function price(amount, person) {
     const key = [amount, person.address, person.network].join();
     const hit = prices.get(key);
     if (hit && now() - hit.at < 60_000) return hit.answer;
     const { address, network } = person;
-    const answer = moove.quote({ amount: amount.toFixed(2), to: address, network }).then((q) => ({ gets: Number(checkQuote(q, { amount, address, network }).toAmount), saved: Boolean(q.saved) })).catch((e) => ({ error: e instanceof PayError ? e.message : 'This couldn’t be priced.' }));
+    const answer = moove.quote({ amount: amount.toFixed(2), from: payer, to: address, network }).then((q) => ({ gets: Number(checkQuote(q, { amount, address, network }).toAmount), saved: Boolean(q.saved) })).catch((e) => ({ error: e instanceof PayError ? e.message : 'This couldn’t be priced.' }));
     prices.set(key, { at: now(), answer });
     answer.then((a) => { if (a.error) prices.delete(key); });
     return answer;
@@ -52,9 +56,10 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
     return { balance: last.usdc, sol: last.sol, address: live.wallet.address };
   }
 
-  // Asks Solana about anything sent but not yet settled.
+  // Asks Solana about anything sent, then asks Moove whether it arrived.
+  const asked = new Map();
   async function settle() {
-    for (const r of requests().filter((x) => live && x.signature && (x.status === 'sending' || (x.status === 'paid' && !x.recorded)))) {
+    for (const r of requests().filter((x) => live && x.signature && (x.status === 'sending' || (x.status === 'paid' && !x.arrived)))) {
       let { status } = r;
       if (status === 'sending') {
         const answer = await live.solana.outcome(r.signature).catch(() => null);
@@ -62,7 +67,12 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
         else if (now() - r.paid_at > 180_000) status = 'unsure';
         if (status !== r.status) db.prepare('UPDATE requests SET status=? WHERE id=?').run(status, r.id);
       }
-      if (status === 'paid' && !r.recorded) await moove.record(r.signature, JSON.parse(r.quote), r.reference ?? `Payday ${r.id}`).then(() => db.prepare('UPDATE requests SET recorded=1 WHERE id=?').run(r.id), () => {});
+      if (status === 'paid' && !r.recorded) await moove.record(r.signature, JSON.parse(r.quote), r.reference ?? `Payday ${r.id}`).then((t) => db.prepare('UPDATE requests SET recorded=1, moove_id=? WHERE id=?').run(t?.id ?? null, r.id), (e) => console.error(`Moove didn't record payment ${r.id}: ${e.message}`));
+      else if (status === 'paid' && r.moove_id && now() - (asked.get(r.id) ?? 0) > 8_000) {
+        asked.set(r.id, now());
+        const answer = await moove.status(r.moove_id).catch(() => null);
+        if (['settled', 'failed'].includes(answer)) db.prepare('UPDATE requests SET arrived=? WHERE id=?').run(answer, r.id);
+      }
     }
   }
 
@@ -83,9 +93,9 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
     const priced = await Promise.all(ready.map(async (r) => ({ ...r, networkName: NETWORKS[r.network].name, symbol: NETWORKS[r.network].symbol, ...(await price(r.amount, { address: r.to, network: r.network })) })));
     const total = cents(ready.reduce((s, r) => s + r.amount, 0));
     return {
-      live: Boolean(live), demo, reader: reader.name, wallet: purse, people: list.map((p) => ({ ...p, networkName: NETWORKS[p.network].name })), ready: priced, held, total,
+      live: Boolean(live), max: live ? max : null, demo, reader: reader.name, wallet: purse, people: list.map((p) => ({ ...p, networkName: NETWORKS[p.network].name })), ready: priced, held, total,
       short: purse.balance === null ? null : Math.max(0, cents(total - purse.balance)), stamp: stamp(ready), paying,
-      done: all.filter((r) => ['sending', 'paid', 'failed', 'unsure'].includes(r.status)).reverse().slice(0, 30).map((r) => ({ id: r.id, name: r.paid_name, amount: r.amount, gets: r.gets, network: NETWORKS[r.paid_network]?.name, symbol: NETWORKS[r.paid_network]?.symbol, status: r.status, signature: r.signature, at: r.paid_at })),
+      done: all.filter((r) => ['sending', 'paid', 'failed', 'unsure'].includes(r.status)).reverse().slice(0, 30).map((r) => ({ id: r.id, name: r.paid_name, amount: r.amount, gets: r.gets, network: NETWORKS[r.paid_network]?.name, symbol: NETWORKS[r.paid_network]?.symbol, status: r.status, signature: r.signature, recorded: Boolean(r.recorded), arrived: r.arrived, at: r.paid_at })),
     };
   }
 
@@ -112,7 +122,7 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
     if (/^@[a-z0-9_]{3,63}$/.test(address)) {
       handle = address;
       // A handle is looked up once and its wallet is kept, so it can't quietly point somewhere new later.
-      address = (await moove.quote({ amount: '5.00', to: handle, network: body.network })).toAddress;
+      address = (await moove.quote({ amount: '5.00', from: payer, to: handle, network: body.network })).toAddress;
     }
     if (!net.valid(address)) throw new PayError(`That isn’t a ${net.name} wallet address or a Moove @handle.`);
     db.prepare('INSERT INTO people (name, role, agreed, address, handle, network) VALUES (?,?,?,?,?,?)').run(name, text(body.role, 40) || null, String(body.agreed ?? '').trim() ? money(body.agreed) : null, address, handle, body.network);
@@ -148,6 +158,7 @@ export function createService({ dbPath = ':memory:', moove, reader, live = null,
       last = { at: 0 };
       const purse = await wallet();
       const total = cents(ready.reduce((s, r) => s + r.amount, 0));
+      if (live && total > max) throw new PayError(`This payday is over your $${max} safety limit. Raise PAYDAY_MAX in the .env file when you’re ready.`);
       if (purse.balance < total) throw new PayError('The agent’s wallet doesn’t have enough for everyone. Top it up first.');
       for (const r of ready) await payOne(r);
     } finally { paying = false; last = { at: 0 }; }

@@ -29,6 +29,14 @@ Press **Load the example** for four made-up people and six messages.
 - With real payments on, each transaction is run on Solana unsigned first. It is stopped unless it spends exactly the approved amount.
 - The signature is saved before sending, and an unclear payment is never sent again by itself.
 
+## Real payments
+
+1. `node src/setup.js --copy-key` makes the agent's wallet and copies its private key.
+2. Import that key into a wallet app such as Phantom, then add the wallet to your Moove account by signing Moove's message.
+3. Create a Moove Send Agent key at moove.xyz/business/manage/api-keys and paste it into `.env` after `MOOVE_API_KEY=`.
+4. Send the wallet a little USDC, and SOL for network costs. Keep only what the agent may spend in it.
+5. `npm run live` opens it at http://localhost:4352.
+
 ## Settings (`.env`)
 
 | Name | Use |
@@ -36,12 +44,13 @@ Press **Load the example** for four made-up people and six messages.
 | `PAYDAY_READER=claude` | Read messages with Claude. Sign in with `ant auth login` or set `ANTHROPIC_API_KEY` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) |
 | `PAYDAY_DEMO=yes` | The public demo: a private pretend copy for each visitor, kept in memory. It has no wallet, and it won't start with real payments on |
 | `PAYDAY_LIVE=yes` | Real payments. Creates the agent's wallet in `data/agent-wallet.json` |
+| `PAYDAY_MAX` | The most one real payday can spend. $25 unless you change it |
 | `MOOVE_API_KEY` | Needed for real payments: a Moove Send Agent key |
 | `SOLANA_RPC` | Your own Solana connection |
 
 ## Not proven yet
 
-- No real payment has been made. On 2026-12-29 unsigned $50 payouts to all five networks passed Solana's dry run.
-- The agent's wallet must be connected to a Moove account by signature. That step hasn't been tried.
+- One real payment has been made: a $1 USDC test on Solana on 2026-12-30, to the owner's own wallet. Moove marked it settled.
+- No real payment has gone to Base, Arbitrum, Ethereum or BNB Chain yet. Unsigned $50 payouts to them passed Solana's dry run on 2026-12-29.
 - The Claude reader has been tested against a stand-in, not the real service.
-- For other networks, "Sent" means the money left the agent's wallet. Arrival isn't checked yet.
+- Arrival is read from Moove's status for each payment. That has worked for real on Solana only.

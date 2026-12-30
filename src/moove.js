@@ -23,5 +23,7 @@ export function createMoove({ apiKey, baseUrl = 'https://api.moove.xyz', fetch: 
   return {
     quote: ({ amount, from, to, network }) => call('/v1/quote/send', { fromAmount: amount, toAddress: to, ...(from && { fromAddress: from }), fromChainId: NETWORKS.solana.chain, fromTokenAddress: USDC, toChainId: NETWORKS[network].chain, toTokenAddress: NETWORKS[network].token }),
     record: (signature, quote, description) => call('/v1/transaction', { transaction: signature, quote, product: 'send', description }),
+    // 'processing', 'settled' or 'failed'. Settled means it arrived, also on another network.
+    status: async (id) => (await call(`/v1/transaction/${encodeURIComponent(id)}`)).status,
   };
 }
